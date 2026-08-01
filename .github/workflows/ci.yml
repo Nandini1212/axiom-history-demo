@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      outcome:
+        # `skip` isn't wired up yet (Axiom's HistoricalOutcome has no SKIPPED value today), but
+        # ControlledOutcomeTest.java is already structured as a switch so adding it later is just
+        # one more `case` plus one more line here.
+        description: 'Outcome for ControlledOutcomeTest#controlledOutcome on this run'
+        required: true
+        type: choice
+        options:
+          - pass
+          - fail
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10'
+
+      # No continue-on-error here: outcome=fail should genuinely fail this step, and the job, the
+      # same as a real CI failure would -- see the artifact-upload step below for why that's safe.
+      - name: Run tests (outcome=${{ inputs.outcome }})
+        run: gradle test -Poutcome=${{ inputs.outcome }} --no-daemon
+
+      # if: always() so this still runs even though the previous step (and therefore the job)
+      # already failed on outcome=fail -- otherwise a failed test run would upload nothing at all,
+      # which is not how real projects that upload JUnit reports on failure behave.
+      - name: Upload JUnit XML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: build/test-results/test/
+          if-no-files-found: error

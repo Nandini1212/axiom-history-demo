@@ -1,0 +1,36 @@
+plugins {
+    id 'java'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    // Newer Gradle versions no longer pull this onto the test runtime classpath transitively.
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+
+    // Selects ControlledOutcomeTest's behavior for this run. `-Poutcome=pass` / `-Poutcome=fail`
+    // on the Gradle command line (what ci.yml passes, driven by the workflow_dispatch input) is
+    // the deterministic control -- no randomness, so every run's outcome is exactly what was asked
+    // for, and the history this produces is exactly reproducible on demand.
+    systemProperty 'axiom.demo.outcome', (project.findProperty('outcome') ?: 'pass').toString()
+
+    // Deliberately NOT ignoreFailures = true: a real CI system's workflow/job conclusion reflects
+    // whether its tests actually passed. When outcome=fail, this build (and ci.yml's job) should
+    // genuinely fail -- ci.yml's upload-artifact step still runs via `if: always()` regardless.
+    // This also means real validation exercises both of GitHubExecutionHistoryProvider's accepted
+    // conclusions (`success` and `failure`), not only `success` on every run.
+}

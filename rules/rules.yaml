@@ -1,0 +1,11 @@
+rules:
+  - id: controlled-outcome-failure
+    priority: 100
+    match:
+      any:
+        - field: message
+          operator: contains
+          value: "Intentionally failing"
+    classification:
+      category: TEST_AUTOMATION_BUG
+      confidence: 0.6
